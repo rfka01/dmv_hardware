@@ -425,8 +425,35 @@ Hauptplatine. Die Größe meldet die Firmware in der Mailbox 0:FE06
   Diskettenlaufwerk.
 - **Festgelegt:** Zahl **und** Typ der Laufwerke werden per Test
   ermittelt: B: über den FDC (RECALIBRATE, SENSE DRIVE STATUS), die
-  Spurzahl jedes Laufwerks durch Rekalibrieren von Spur 79. Ohne Diskette
-  bleibt die Spurzahl unbekannt. Keine Konfigurationsdatei, kein SYSDEF.
+  Spurzahl jedes Laufwerks wie im nächsten Punkt. Ohne Diskette bleibt
+  die Spurzahl unbekannt. Keine Konfigurationsdatei, kein SYSDEF.
+- **Gemessen (21.11.2026): die Spurzahl des Laufwerks läßt sich mit zwei
+  Schritten feststellen, der Anschlag ist nur der Rückfall.** Drei
+  Stufen, von der leisesten zur lautesten:
+  1. Rekalibrieren, **zwei Schritte** nach außen, `READ ID`. Im ID-Feld
+     steht die beim Formatieren eingetragene Spurnummer, also die Spur
+     des **Mediums**. Meldet es **C = 1**, sind zwei Schritte eine
+     Medienspur: das Werk steppt feiner als das Medium, hat also 80
+     Spuren. Fertig — das ist der häufige Fall einer 360-KB-Diskette im
+     QD-Werk, und er kostet zwei Schritte.
+  2. **C = 2** heißt 1:1, also 40 Spuren im 40-Spur-Werk **oder** 80 im
+     80-Spur-Werk. Das trennt eine zweite Probe: `SEEK` auf Spur 41,
+     wieder `READ ID`, und **Vergleich der gemeldeten Spur auf 41**.
+  3. Findet `READ ID` keine Kennung (unformatierte Diskette), bleibt die
+     Anschlagprobe: `SEEK` auf Spur 79, dann rekalibrieren. Der µPD765
+     gibt dem `RECALIBRATE` 77 Schritte; von Spur 79 reichen die nur,
+     wenn das Werk überhaupt so weit kam, **Equipment Check (ST0 Bit 4)
+     bedeutet also 80 Spuren**. Nur dieser Weg kommt ohne lesbares
+     Format aus, und nur er klappert.
+- **Hardwarefalle, in MAME NICHT prüfbar:** ein 40-Spur-Werk, dem man
+  `SEEK` auf Spur 41 gibt, läuft gegen den **mechanischen Anschlag** und
+  läßt den Kopf über der letzten Spur stehen — auf einer 360-KB-Diskette
+  also über der formatierten Spur 39. `READ ID` **gelingt** dort und
+  meldet C = 39. MAME hat keinen Anschlag und liefert gar keine Kennung.
+  Wer aus einem gelungenen `READ ID` nach einem `SEEK` auf die
+  Kopfstellung schließt, hat darum in MAME recht und auf echter Hardware
+  unrecht; es muß die **gemeldete Spurnummer verglichen** werden. (Die
+  Umsetzung in MS-DOS 3.30 steht in `DMV_TrkProbe`, `dmvbios.inc`.)
 - **Festgelegt:** Formate DD360, DD720, QD800 in allen Kombinationen;
   40-Spur-Medien im QD-Laufwerk mit Double Stepping, nie mit einfachem
   Stepping.
@@ -445,6 +472,19 @@ Hauptplatine. Die Größe meldet die Firmware in der Mailbox 0:FE06
   statt die Zweisekundenheuristik `CHECK_TIME_OF_ACCESS` zu benutzen, die
   am Tickzähler hängt. **Voraussetzung für den Betrieb auf einer
   K230/K231** (Abschnitt 2). Umgesetzt ab v170.
+  **Zweite Falle, aus dem DR-Thread gemeldet (20.11.2026) und
+  bestätigt:** diese Bereitschaftsmeldung kommt nicht nur im Leerlauf,
+  sondern auch **während** einer Positionierung. Das nächste
+  `SENSE INTERRUPT STATUS` liefert dann sie und nicht das eigene
+  Ergebnis — im Mitschnitt des DR-Threads antwortete auf ein `SEEK` von
+  B: ein `ST0 = C8h, PCN = 15h`, also Laufwerk A:, von dem eben gelesen
+  worden war. Erkennbar an **IC = 11 in ST0** (Bits 7 und 6 gesetzt);
+  das eigene Ergebnis bleibt in der Warteschlange, und der µPD765 hält
+  die Interruptleitung oben, solange ein Ergebnis aussteht. Richtig ist
+  also: Meldung als Wechsel vermerken, **sofort** noch einmal `SENSE`,
+  und dafür nur eine kurze Zeitsperre ansetzen — wartet man mit der
+  vollen, kostet jeder Fall mehrere Sekunden. Es hängt an der Zeit,
+  trifft also auf echter Hardware wie in der Emulation.
   Falle dabei: mit gesetztem `fChangeline` deutet `hidensity` in
   `ms96tpi.inc` das Medienbyte F9h als PC-Format 1,2 MB und baut den BPB
   aus Festwerten. Auf der DMV ist F9h das QD800-Format; dieser Zweig muss
