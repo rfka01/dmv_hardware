@@ -340,6 +340,17 @@ Hauptplatine. Die Größe meldet die Firmware in der Mailbox 0:FE06
     niemand über 512 KB greift.
   - **Die alte K235 ist nicht betroffen:** Ihr EPROM belegt 80000–FFFFF,
     und Lesezugriffe dort bleiben auf der Karte.
+  - **Und deshalb verdeckt die K235 solche Fehler.** Auch ein
+    *Schreibzugriff* über 512 KB bleibt bei ihr auf der Karte und
+    verschwindet still; dieselbe Zeile Programmcode hängt auf einer
+    **K235+ ohne K0815** die Maschine, denn dort geht der Zyklus auf den
+    Bus. Wer einen Fehler dieser Art sucht, prüft also auf der K235+,
+    nicht auf der K235. Gemessen am 29.11.2026: MS-DOS 3.30 reservierte
+    den Platz für die FAT mit fest 512 Byte je Sektor und las beim Start
+    von einer **QD800-Diskette** (1024 Byte je Sektor) den zweiten
+    FAT-Sektor 1024 Byte über das Speicherende — auf der K235 lief das
+    seit Jahren unbemerkt, auf der K235+ blieb die Maschine mit dem
+    Startbildschirm stehen (behoben in `dmv_os`, `MSINIT.ASM`).
   - Wer abtasten will, ob es über 512 KB Speicher gibt, kann das mit
     gestecktem 8203 nicht gefahrlos tun. Firmware 2.4 tat es auf der
     K235+ und blieb mit K208 hängen; daraus sind die beiden Fassungen
