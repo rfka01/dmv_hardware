@@ -319,6 +319,38 @@ Hauptplatine. Die Größe meldet die Firmware in der Mailbox 0:FE06
   `dmvbios.inc` schon für Transfers über eine 64-KB-Grenze tut. Auf
   echter Hardware bestätigt: mit der Umlenkung startet DOS 3.3
   durch und meldet den vollen Speicher.
+- **Über 512 KB antwortet der 8203 nie — der Prozessor wartet dann für
+  immer (Schaltplan der Hauptplatine, nachgesehen am 29.11.2026).** Der
+  DRAM-Controller **8203** (E3) hat **PCS/ (Pin 33) direkt an BA19**.
+  Sein **XACK/ (Pin 29)** erzeugt über F2/G1 READY für den Prozessor und
+  den DMA; am 16-Bit-Steckplatz sind das READYP (b10) und READYDMA (a10).
+  Bei BA19 = 1 ist der 8203 nicht angewählt, XACK/ kommt nie, und **jeder
+  Buszyklus über 512 KB hängt** — gleich ob eine Karte dort antwortet.
+  Zusätzlich zieht B6 (7406) bei BA19 = 1 TRAMD/ (c16 an J102–J107) auf
+  Low; der CAS-Dekoder N1 (74LS138) wertet nur BA16–BA18 aus.
+
+  Folgen:
+  - **K200, K202, K208 und die 64 KB der Hauptplatine sind reines DRAM
+    am 8203** und brauchen ihn. Mit ihnen darf nichts über 512 KB
+    zugreifen, auch kein Speichertest und keine Abtastung.
+  - **Die K0815 mit 1020 KB braucht den ausgebauten 8203**, XACK/ (Pin 29)
+    an Masse (Pin 20) gebrückt. Dann übernimmt die K0815 den ganzen
+    Speicher; ohne sie läuft die Maschine nicht.
+  - **Die K0815 mit der GAL „-512“ läuft mit und ohne 8203**, solange
+    niemand über 512 KB greift.
+  - **Die alte K235 ist nicht betroffen:** Ihr EPROM belegt 80000–FFFFF,
+    und Lesezugriffe dort bleiben auf der Karte.
+  - Wer abtasten will, ob es über 512 KB Speicher gibt, kann das mit
+    gestecktem 8203 nicht gefahrlos tun. Firmware 2.4 tat es auf der
+    K235+ und blieb mit K208 hängen; daraus sind die beiden Fassungen
+    der Firmware 2.5 entstanden (`K235FW/README.md`). HITEST in `dmv_os`
+    greift seit 1.2 nur noch über 512 KB, wenn DOS selbst mehr verwaltet.
+
+  In MAME (`dmv.cpp`, `no_xack`) nachgebildet: Unter „Machine
+  Configuration“ → „DRAM controller 8203“ ist er gesteckt (Vorgabe), ein
+  Zugriff über 512 KB hält den Prozessor dann an. „Removed, XACK/ bridged“
+  schaltet Hauptplatinen-RAM und K2xx ab. Vorher spiegelte MAME die
+  oberen 512 KB auf die unteren, was es auf der Hardware nicht gibt.
 - **Ende eines DMA-Transfers:** Das EOP/ des AM9517A geht als Terminal
   Count an den uPD765 (MAME `dmac_eop`), zusätzlich setzt ein
   Schreibzugriff auf 12h TC. Ein Lesebefehl mit EOT = R endet damit nach
