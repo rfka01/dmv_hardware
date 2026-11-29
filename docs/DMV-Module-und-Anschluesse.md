@@ -486,6 +486,23 @@ Hauptplatine. Die Größe meldet die Firmware in der Mailbox 0:FE06
   Kopfstellung schließt, hat darum in MAME recht und auf echter Hardware
   unrecht; es muß die **gemeldete Spurnummer verglichen** werden. (Die
   Umsetzung in MS-DOS 3.30 steht in `DMV_TrkProbe`, `dmvbios.inc`.)
+  **Stand 27.11.2026: auf echter Hardware weiterhin unbestätigt.** Der
+  Vergleich ist aus Mechanik und Datenblatt begründet, nicht gemessen;
+  nachweisen ließe er sich nur mit einem echten 48-tpi-Werk und einer
+  360-KB-Diskette darin. In der Prüfmaschine ist A: ein echtes
+  QD-Laufwerk (dort greift bereits Stufe 1 der Probe, gemessen und
+  richtig) und B: ein GOTEK — siehe den nächsten Punkt. Falsch wird
+  durch den Vergleich nichts: ein 80-Spur-Werk mit 80-Spur-Medium meldet
+  auf Spur 41 sauber C = 41.
+- **GOTEK und andere Laufwerksemulationen:** ein GOTEK hat keinen
+  mechanischen Anschlag und keine feste Spurzahl — er meldet die
+  **Geometrie des eingelegten Abbilds**. Die DD/QD-Anzeige im
+  Startbildschirm zeigt bei ihm also die Art des Abbilds, nicht die
+  eines Laufwerks; für eine 360-KB-Abbilddatei kommt `(DD)` heraus. Das
+  ist die brauchbare Antwort und kein Fehler, aber es heißt auch: **aus
+  einem Lauf an einem GOTEK läßt sich über das Verhalten echter
+  Mechanik nichts ableiten.** Gemessen am 27.11.2026 (Maschine mit
+  echtem QD-Werk auf A:, GOTEK auf B:).
 - **Festgelegt:** Formate DD360, DD720, QD800 in allen Kombinationen;
   40-Spur-Medien im QD-Laufwerk mit Double Stepping, nie mit einfachem
   Stepping.
@@ -702,6 +719,37 @@ werden, und für Plotter ist entweder K213 oder K801 zu verwenden.
 auf **2B** (38h–3Fh), nicht auf 3A, und die K215 auf **1A** (70h–77h),
 nicht auf 1B. Beides war früher falsch eingetragen und hatte sich bis in
 die Modulerkennung durchgezogen.
+
+### Der leere Steckplatz liefert seine eigene Portadresse zurück
+
+**Ein `IN` von einem unbelegten IFSEL-Anschluß gibt das untere Byte der
+Portadresse zurück**, also 38h von 38h und B0h von B0h — nicht FFh.
+Ursache ist der gemultiplexte Adreß- und Datenbus des 8088: zieht
+niemand den Bus herunter, bleibt die Adresse aus dem ersten Buszyklus
+auf den Leitungen stehen. Ein vorher in den Speicher geschriebenes
+Füllmuster ändert daran nichts. Die Abschlußwiderstände sitzen **auf den
+Karten** (bei der K804 etwa RR1), nicht auf der Hauptplatine — mit der
+Karte verschwindet also auch der Abschluß.
+
+**Regel: ein gelesener Wert, der dem unteren Adreßbyte gleicht, heißt
+„nichts da“.** Und umgekehrt: eine Probe, die nur gegen FFh prüft, läuft
+in MAME und scheitert auf echter Hardware, denn MAME liefert dort brav
+FFh.
+
+Gemessen wurde das im Hardwaretest-Thread auf zwei Maschinen; die
+ausführliche Fassung steht in `dmv_goodies`,
+`dmvdiag/DMV-Hardware-erkennen.md`, Grundregel 0.1, und `ports.inc`
+setzt sie dort um. **Hier stand sie bis zum 27.11.2026 nicht** — und
+genau deshalb ist sie in die Modulerkennung von MS-DOS 3.30 nie
+eingeflossen: deren Startprobe hielt „nicht FFh“ für „da ist eine
+Karte“. Auf einer Maschine ganz ohne Steckmodule meldete sie dadurch
+K210, K806 und K804; wo K210 und K806 wirklich steckten, fiel nur die
+K804 auf. Behoben in `dmv_os` (`B_IfOne` in `dmvbann.inc`), nachgestellt
+in MAME mit einem Lua-Aufsatz, der FFh durch die Portadresse ersetzt.
+
+Die Lehre ist allgemeiner als der Fall: **ein Hardwarefakt, der nur im
+Repo eines Programms steht, erreicht die anderen Projekte nicht.**
+Darum gehört er hierher.
 
 ### Welche Karten beide Hälften belegen
 
