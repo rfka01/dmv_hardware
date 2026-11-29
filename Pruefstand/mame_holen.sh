@@ -27,24 +27,24 @@
 #
 # WELCHER ZWEIG - das ist keine Kleinigkeit:
 #
-#   master           der DMV-Treiber und alles historisch Belegte
-#   homebrew-vzekc   master PLUS Erfundenes:
+#   master           der DMV-Treiber, alles historisch Belegte UND das
+#                    Erfundene:
 #                      K0815  1 MB SRAM      (bus/dmv/k0815.cpp)
 #                      K235+  eigene Firmware
 #                      K238                  (bus/dmv/k238.cpp)
 #
-# Diese drei Module gibt es NUR in homebrew-vzekc. Wer CP/M-8000, die
-# K0815 oder die K235+ prueft, braucht darum MAME_BRANCH=homebrew-vzekc.
-# Mit master laeuft das Modul nicht - und MAME sagt das nicht deutlich:
+# Bis November 2026 gab es diese drei Module nur im Zweig homebrew-vzekc.
+# Er ist in master aufgegangen und am Fork geloescht; MAME_BRANCH=
+# homebrew-vzekc laeuft darum beim Auschecken auf einen Fehler. Ein Bau
+# aus einem aelteren master hat die Module nicht - und MAME sagt das nicht deutlich:
 # -slot2 k0815 wird mit einer Zeile im Protokoll stillschweigend
 # verworfen, die Maschine laeuft mit falscher Bestueckung weiter, und
 # gemessen wird am Ende etwas anderes als gedacht. Am 17.11.2026 hat das
 # eine Stunde gekostet, weil erst der fertige Bau zeigte, dass das Modul
 # fehlt. Darum prueft dieses Skript am Ende nach (siehe module_pruefen).
 #
-# Der frueher hier genannte Zweig "homebrew" existiert am Fork nicht
-# mehr; MAME_BRANCH=homebrew laeuft darum beim Auschecken auf einen
-# Fehler.
+# Auch der frueher genannte Zweig "homebrew" existiert am Fork nicht
+# mehr.
 #
 # Der Zweig steht im Anhangnamen, damit nicht beide Baue denselben Namen
 # tragen.
@@ -122,7 +122,8 @@ ENDE
 # ---------------------------------------------------------------------
 #  Firmware der K235+ unterschieben
 # ---------------------------------------------------------------------
-# Die Vorgabe-Firmware der K235+ heisst k235_fw24.bin und steckt NICHT
+# Die Firmware der K235+ heisst k235_fw25_512.bin (Vorgabe) bzw.
+# k235_fw25_1m.bin (K0815 mit ausgebautem 8203) und steckt NICHT
 # in dmv.zip - das Archiv enthaelt nur NCRs
 # DMV_int_8088_PIC_33473.bin fuer die alte K235. Fehlt die Datei,
 # startet MAME GAR NICHT ("Required files are missing"), und das sieht
@@ -135,11 +136,14 @@ ENDE
 # unberuehrt, und MAME findet sie mit
 #   -rompath "$MAME_DIR/meineroms;$MAME_DIR/roms"
 firmware_bereitstellen() {
-    _q="$(dirname "$0")/../K235FW/k235_fw24.bin"
-    [ -f "$_q" ] || { sag "Hinweis: $_q fehlt - K235+ startet ohne sie nicht"; return 0; }
     _z="$MAME_DIR/meineroms/dmv_k235p"
-    mkdir -p "$_z"
-    cp -f "$_q" "$_z/k235_fw24.bin"
+    mkdir -p "$_z" "$MAME_DIR/meineroms/dmv_k235"
+    for _f in k235_fw25_512.bin k235_fw25_1m.bin; do
+        _q="$(dirname "$0")/../K235FW/$_f"
+        [ -f "$_q" ] || { sag "Hinweis: $_q fehlt - K235+ startet ohne sie nicht"; return 0; }
+        cp -f "$_q" "$_z/$_f"
+    done
+    cp -f "$(dirname "$0")/../K235FW/k235_fw25_512.bin" "$MAME_DIR/meineroms/dmv_k235/"
     sag "K235+-Firmware liegt in $_z (mit -rompath \"$MAME_DIR/meineroms;$MAME_DIR/roms\" aufrufen)"
 }
 
@@ -153,7 +157,7 @@ module_pruefen() {
     [ -x "$MAME_DIR/$PROG" ] || return 0
     _soll=""
     case "$MAME_BRANCH" in
-        homebrew*) _soll="k0815 k235p k238" ;;
+        master|homebrew*) _soll="k0815 k235p k238" ;;
         *)         return 0 ;;
     esac
     _slots=$("$MAME_DIR/$PROG" dmv -listslots 2>/dev/null) || return 0
@@ -185,8 +189,8 @@ if [ "$HIER_ZWEIG" != "$MAME_BRANCH" ]; then
     git -C "$MAME_DIR" checkout -q -B "$MAME_BRANCH" FETCH_HEAD 2>/dev/null || {
         echo "mame_holen: Zweig $MAME_BRANCH laesst sich nicht auschecken." >&2
         echo "   Gibt es ihn am Fork? 'git ls-remote --heads origin' zeigt es." >&2
-        echo "   Den frueheren Zweig 'homebrew' gibt es nicht mehr, er heisst" >&2
-        echo "   jetzt 'homebrew-vzekc'." >&2
+        echo "   Die frueheren Zweige 'homebrew' und 'homebrew-vzekc' gibt es" >&2
+        echo "   nicht mehr; K0815, K235+ und K238 stecken in 'master'." >&2
         exit 2
     }
 fi

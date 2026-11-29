@@ -1,4 +1,4 @@
-; K235 / K235+ firmware 2.4 for the NCR Decision Mate V
+; K235 / K235+ firmware 2.5 for the NCR Decision Mate V
 ;
 ; Built on top of the NCR K235 ROM 33473 (not included here): this file
 ; only contains new code.  Kept from 33473: entry FF00:0003, the command
@@ -34,7 +34,19 @@
 ; selected on the WD1001 (OUT C6h,A0h): the Z80 ROM checks READY before it
 ; selects a unit, and DOS leaves unit 3 selected.
 ;
-; Build: python MKROM.PY dmv_int_8088_pic_33473.bin k235_fw24.bin (nasm)
+; Two builds from this file (2.5):
+;   FW512 defined  -> k235_fw25_512.bin: K235 and K235+ up to 512 KB.  Never
+;                     a bus cycle with BA19 = 1, neither in the memory test
+;                     nor in the monitor's RAM probe: the 8203 DRAM
+;                     controller on the mainboard has PCS/ on BA19 and never
+;                     answers there (no XACK/), the processor would wait
+;                     forever.  No "L".  Works with the 8203 fitted.
+;   FW512 not set  -> k235_fw25_1m.bin: K235+ with K0815 (GAL "+4") and the
+;                     8203 removed, XACK/ bridged to GND: 1020 KB, "L"
+;                     limits to 512 KB.
+;
+; Build: python MKROM.PY dmv_int_8088_pic_33473.bin k235_fw25_512.bin 512
+;        python MKROM.PY dmv_int_8088_pic_33473.bin k235_fw25_1m.bin 1m
 ;
 ; License: MIT (code: Claude, prompts: rfka01)
 
@@ -194,16 +206,22 @@ pollm:  call    getkey
         je      pm_set
         cmp     al,'Q'
         je      qsig
+%ifndef FW512
         mov     ah,4
         cmp     al,'L'
         je      pm_set
+%endif
         mov     ah,2
         cmp     al,'S'
         jne     pm_ret
 pm_set: or      [monreq],ah
 pm_ret: ret
 
-s_head  db      'K235 FW 2.4  RAM [',0
+%ifdef FW512
+s_head  db      'K235 FW 2.5/512  RAM [',0
+%else
+s_head  db      'K235 FW 2.5/1M  RAM [',0
+%endif
 s_close db      '] ',0
 s_kb    db      ' KB',0
 
@@ -314,7 +332,6 @@ logobits:
 
 s_dmv   db      'Decision Mate V',0
 S_DMV_LEN equ   $-s_dmv-1
-s_ser   db      '  K211',0
         times   PICTEST-($-$$) db 0FFh
         incbin  "33473.bin", PICTEST, 2A7h-PICTEST
 ; 02A7h: end of self test.  NCR waited 0.5 s here and asked for Ctrl-N;
@@ -343,6 +360,7 @@ mon_m:  cli
         xor     ax,ax
         mov     byte [frommt],1
         jmp     mon_go
+s_ramb  db      'RAM test [',0
         times   CRTOUT-($-$$) db 0FFh
         incbin  "33473.bin", CRTOUT, 532h-CRTOUT
 
@@ -485,7 +503,7 @@ gk_none:
         ret
 
 ; 0632h: monitor entry of 33473, kept for software that jumps there
-s_ramb  db      'RAM test [',0
+s_ser   db      '  K211',0
         times   632h-($-$$) db 0FFh
         jmp     mon_entry
 
@@ -564,10 +582,15 @@ mt_bank:
         push    cx
         xor     dx,dx                   ; block number
 mt_blk:
+%ifdef FW512
+        cmp     word [totkb],512        ; never a bus cycle with BA19 = 1:
+        jae     mt_stop                 ; the 8203 would not answer (XACK)
+%else
         test    byte [monreq],4         ; "L": nothing above 512 KB, so that
         jz      mt_go                   ; FE06 = 7 for MS-DOS 2.11, CP/M-86
         cmp     word [totkb],512
         jae     mt_stop
+%endif
 mt_go:  mov     ax,[totkb]              ; segment = KB * 64
         mov     cl,6
         shl     ax,cl
@@ -609,11 +632,14 @@ mt_err:
         mov     byte [conmask],3
         mov     word [CURSX],1200h
         call    errshow
-mt_fin: test    byte [monreq],4         ; "L" pressed above 512 KB
+mt_fin:
+%ifndef FW512
+        test    byte [monreq],4         ; "L" pressed above 512 KB
         jz      mt_f2
         cmp     word [totkb],512
         jbe     mt_f2
         mov     word [totkb],512
+%endif
 mt_f2:  call    showkb
         mov     byte [conmask],2        ; K211: close the line
         mov     si,s_close
@@ -672,7 +698,11 @@ sk_1:   call    putdec
         pop     dx
         ret
 
+%ifdef FW512
+s_tst   db      '[S] skip RAM test - [M] enter ROM monitor',0
+%else
 s_tst   db      '[L] limit 1MB card to 512KB - [S] skip RAM test - [M] enter ROM monitor',0
+%endif
 S_TST_LEN equ   $-s_tst-1
 
 ; ---- monitor --------------------------------------------------------------
@@ -1417,7 +1447,12 @@ showhdr:
 sh_l:   call    probe
         jc      sh_d
         add     bp,1000h
+%ifdef FW512
+        cmp     bp,8000h                ; banks 1-7 only, see mt_blk
+        jb      sh_l
+%else
         jnz     sh_l
+%endif
 sh_d:   mov     ax,bp                   ; first missing bank, 0 = all 16
         mov     cl,6
         shr     ax,cl
@@ -1427,7 +1462,11 @@ sh_1:   mov     [totkb],ax
         call    putdec
         mov     si,s_kb
         jmp     puts
-s_mon   db      'K235 FW 2.4 MONITOR  RAM ',0
+%ifdef FW512
+s_mon   db      'K235 FW 2.5/512 MONITOR  RAM ',0
+%else
+s_mon   db      'K235 FW 2.5/1M MONITOR  RAM ',0
+%endif
 s_mbx   db      10,'FE00:',0
 s_k211  db      10,'K211 ',0
 s_fpu   db      '  8087 ',0

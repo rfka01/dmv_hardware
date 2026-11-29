@@ -29,11 +29,11 @@ Gebraucht wird MAME mit dem DMV-Treiber aus
 
 | Zweig | Was drin ist |
 |---|---|
-| `master` | der DMV-Treiber und alles historisch Belegte |
-| `homebrew-vzekc` | `master` **plus** Erfundenes: **K0815** (1 MB SRAM), **K235+** mit der eigenen Firmware, K238 |
+| `master` | der DMV-Treiber, alles historisch Belegte **und** das Erfundene: **K0815** (1 MB SRAM), **K235+** mit der eigenen Firmware, K238 |
 
-Wer mit der K0815 oder der K235+ prüft, braucht `homebrew-vzekc`. In `master`
-gibt es beide Module nicht, und MAME sagt das nicht deutlich: `-slot2 k0815`
+Bis November 2026 gab es K0815, K235+ und K238 nur im Zweig `homebrew-vzekc`;
+er ist in `master` aufgegangen und am Fork gelöscht. Ein Bau aus einem
+älteren `master` hat die Module nicht, und MAME sagt das nicht deutlich: `-slot2 k0815`
 wird mit einer Zeile im Protokoll stillschweigend verworfen, die Maschine läuft
 mit falscher Bestückung weiter, und man mißt am Ende etwas anderes als gedacht.
 Mit `./dmv dmv -listslots | grep k0815` ist in einer Sekunde geklärt, ob der
@@ -58,9 +58,10 @@ Fork nicht mehr.
 # Monochrom statt Farbe
 ./dmv dmv -bios m07 ...
 
-# Vollausbau 1020 KB: K0815 in einen der Steckplaetze 2-6, K235+ dahinter
-# (braucht den Zweig homebrew-vzekc und k235_fw24.bin, siehe unten)
-./dmv dmv -slot2 k0815 -slot7a k235p -flop1 DISKETTE.IMG
+# Vollausbau 1020 KB: K0815 in einen der Steckplaetze 2-6, K235+ dahinter,
+# Firmware /1M (k235_fw25_1m.bin, siehe unten) und der 8203 ausgebaut:
+# "Machine Configuration" -> "DRAM controller 8203" -> "Removed"
+./dmv dmv -slot2 k0815 -slot7a k235p,bios=fw25_1m -flop1 DISKETTE.IMG
 ```
 
 - **Kein `-flop1` angeben, wenn von Platte gestartet werden soll** – sonst
@@ -88,12 +89,12 @@ Suchpfad vorne dran genügt:
 
 ```sh
 mkdir -p meineroms/dmv_k235p
-cp ../K235FW/k235_fw24.bin meineroms/dmv_k235p/
+cp ../K235FW/k235_fw25_*.bin meineroms/dmv_k235p/
 ./dmv dmv -rompath "meineroms;roms" -slot7a k235p ...
 ```
 
 **Für die K235+ ist dieser Schritt nicht wahlfrei, sondern Voraussetzung.**
-Ihre Vorgabe-Firmware heißt `k235_fw24.bin` und steckt **nicht** in `dmv.zip`
+Ihre Firmware heißt `k235_fw25_512.bin` (Vorgabe) und `k235_fw25_1m.bin` und steckt **nicht** in `dmv.zip`
 — das Archiv enthält nur NCRs `DMV_int_8088_PIC_33473.bin` für die alte K235.
 Fehlt die Datei, startet MAME **gar nicht** („Required files are missing"),
 und das sieht nach einem kaputten Bau aus, obwohl nur eine Datei am falschen
@@ -160,10 +161,6 @@ auffallen:
   keiner. Das Skript legt deshalb vorher Auslagerungsspeicher an und
   wiederholt `make` einmal; die bereits übersetzten Dateien bleiben ja
   liegen, der zweite Lauf holt nur das Fehlende nach.
-- **Ein Zweigwechsel kostet wenig.** `homebrew-vzekc` liegt auf einem
-  älteren upstream-Stand als `master`; umgeschaltet werden dabei nur
-  wenige Kerndateien und die DMV-Dateien. Das ist eine Viertelstunde, nicht
-  die volle Stunde.
 
 ### Festplatten
 
@@ -211,12 +208,14 @@ starting the machine.
 
 Needs MAME with the DMV driver from
 [rfka01/mame](https://github.com/rfka01/mame), and `mtools` for `putfile.py`.
-Pick the branch first: `master` has the DMV driver and everything historically
-attested, `homebrew-vzekc` adds the invented cards — K0815 (1 MB SRAM), K235+
-and K238. With `master`, `-slot2 k0815` is silently ignored and the machine
-runs with a different configuration than you think.
+`master` has the DMV driver, everything historically attested and the
+invented cards — K0815 (1 MB SRAM), K235+ and K238; the former branch
+`homebrew-vzekc` was merged into it in November 2026 and deleted. With an
+older build, `-slot2 k0815` is silently ignored and the machine runs with a
+different configuration than you think.
 
-The K235+ needs `k235_fw24.bin`, which is **not** in `dmv.zip`; it lives in
+The K235+ needs `k235_fw25_512.bin` (default) and `k235_fw25_1m.bin`, which
+are **not** in `dmv.zip`; they live in
 [`../K235FW/`](../K235FW/) and goes in via a rompath of its own, or MAME will
 not start at all.
 
