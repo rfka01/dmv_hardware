@@ -45,6 +45,9 @@ A = aktiv (Kopf bewegt sich, Prozessor startet, …).
 | 8088 oder V20 | PUSH imm8 und AAD 16 | L | H (beide Richtungen, PITTEST) |
 | 8087 | FNINIT, FNSTSW/FNSTCW, (CW AND 103Fh) = 003Fh | L | H |
 | K235 gegen K230/K231 | 8259-Rücklesung **und** CRC des Karten-ROMs | S | H (8259), M (CRC) |
+| Firmware der 16-Bit-Karte | CRC-32 der 4 KB ab FF00:0000: 104195DCh = 33473, F4A58880h = 32167, EADE560Fh = 33473f (VzEkC, nur K235+), 2AFFA4B7h = Logo 2.5/512, BEBD156Ah = Logo 2.5/1M (nur K235+); sonst die Zeichenkette „K235 FW “ im ROM (Logo-Firmware, Fassung dahinter) | L | M (DMVINFO 1.05) |
+| K235 gegen K235+ | **nur** über die Firmware (33473f, Logo 2.5/1M) oder 0:FE06 ≥ 8 (mehr als 512 KB gibt es nur an der K235+ mit K0815). Nicht über ein Lesen ab 80000h: die K235 antwortet dort aus ihrem EPROM, die K235+ legt den Zyklus auf den Bus und hängt mit gestecktem 8203 für immer. Sonst „K235/K235+“ | L | M (DMVINFO 1.05) |
+| Speicher über 512 KB (K0815) | nur 0:FE06 der Firmware (8–15; 15 heißt 1020 KB, die obersten 4 KB sind das EPROM-Fenster), nie abtasten. Bei 7 Bänken an einer K235-Familienkarte ist K208 von K0815 mit GAL „-512“ nicht zu unterscheiden | L | M (DMVINFO 1.05) |
 | CPU-Takt | 1600 × AAM gegen 8253 Kanal 2 | L | M (5,00 MHz) |
 | Speicherbänke, K200/K202/K208 | Muster je Bank, erst alle schreiben, dann lesen | S | P |
 | Landescode der Tastatur | 8741-Befehl 01h | L | H |
@@ -61,7 +64,7 @@ A = aktiv (Kopf bewegt sich, Prozessor startet, …).
 | K806 | 8741 (UPI-41) | jede Hälfte (J1–J7) | Statusbit 3 (F1) zeigt Adressbit 0 des letzten Schreibens – Hardware des UPI; dann Befehl 00h → genau fünf Datenbytes | S | H (MOUSETST) |
 | K803 | MM58167 | jede Hälfte (Schalter), Vorgabe 4B | Register nur über **x4–x7** (Latch auf x0); ein RAM-Register beschreiben und zurücklesen; Sekunden laufen | S | H (PITTEST liest CEh) |
 | K216 | Z8530 SCC | Vorgabe 70h–73h, vier Anschlüsse je Viertel (Abschnitt 5) | WR12/RR12 (Zeitkonstante) schreiben und lesen, wie NCRs V1K216 (55h/AAh) | S | – (keine Hardware) |
-| K804 | µPD7210 | Vorgabe 2B | acht lesbare Register; ADR0 schreiben, zurücklesen | S | – |
+| K804 | µPD7210 | jede Hälfte (Schalter S1 „4 2 1 A“), Vorgabe 2B | wie NCRs V1K804: 37h über x6 ins Adressregister (ADR) schreiben, x6 (ADR0) liest 37h zurück. Nur auf belegten Hälften, die keinem anderen Baustein gehören (Abschnitt 7); DMVINFO prüft zusätzlich 48h und schreibt den alten ADR0-Wert zurück | S | M (MAME-Fork eb12906; DMVINFO 1.04) |
 | K215 | 8741 (UPI-41), 2651, 2 KB RAM | Vorgabe 70h (V1K215: 70 78 30 38 B0 B8 C8) | Ruhestatus x1 = 00h (08h mit F1); Befehl 0Bh (Echo) an x1, Byte an x0, Antwort an x0 (Abschnitt 6) | S | H (Maschine A, 1A, 55/AA; Befehlssatz zusätzlich durch ASCOM-Treiber belegt, siehe DMV-Module-und-Anschluesse.md) |
 | Plattencontroller K012/C3282 | WD1001-Art | 4A, C0h–C7h | C2h/C3h schreiben und zurücklesen | S | P |
 | Platteneinheiten 0–2 | | | SDH je Einheit, **mit Warten** auf BUSY=0, READY | L | P |
@@ -132,6 +135,15 @@ V1K233 (DIAGDSK), MAMEs `k233.cpp`.
   Probe genau den Wert zurück, den 7Bh liest (Befehlsregister des 2651).
   Während die Karte an ist: CLI, kein Firmwareaufruf (Postfach und
   Firmwarevariablen liegen unter dem Fenster).
+- **Wie V1K233 prüft (29.11.2026 nachgesehen):** Muster 55h/AAh,
+  wandernde Bits und Adressleitungen werden bei **eingeschalteter**
+  Karte geschrieben und gelesen, vorher C000h–FFFFh nach 8000h gerettet
+  und danach zurückkopiert; umgeschaltet wird mit `OUT 7Fh` und
+  beliebigem Inhalt von A. Diese Tests vergleichen die Karte nur mit sich
+  selbst – ohne Karte bestünden sie im RAM der Hauptplatine. Dass die
+  Karte fehlt, zeigt erst der Bankvergleich („BANK SWITCH ERROR“).
+  Die Probe oben stellt dagegen „ein“ und „aus“ gegenüber und erkennt
+  die Karte damit in einem Durchgang.
 - **Automatisch (DMVINFO ab 1.03, 6.11.2026):** nur, wenn auf 7Fh nichts
   Fremdes hört – IFSEL 1B frei (die K233 selbst antwortet beim Lesen
   nicht), oder ein 2651/2661 dort (K211-Gruppe auf IFSEL 1, K801 auf
@@ -226,7 +238,61 @@ Das ROM des 8741 ist noch nicht ausgelesen.
 - **MAME, K233:** NCRs V1K233 meldet mit der berichtigten K233 alle
   Tests „OK“; DMVDIAG zeigt „Schreiben geht auch in die Hauptplatine“.
 
-## 7. Offene Messungen, die die Tabelle bestätigen oder kippen
+## 7. K804 im Einzelnen
+
+Quellen: NCR Functional Specification FS 017-0005179 Rev. A „K804
+IEEE-488 IF“ mit Anhang A (Installation), Schaltbild 017-0032641
+(Bestückung 017-0032640-A), NCRs Testprogramm V1K804 (Version 001; auf
+DIAGDSK, 5EXTEST, 5XTEST und EXTEST10 bytegleich, Menüpunkt 8), MAMEs
+`k804.cpp` (Fork, Commit eb12906 vom 29.11.2026).
+
+- **Platine:** NEC µPD7210 (GPIB-Controller) mit 6-MHz-Oszillator,
+  SN75160A/SN75161A als Bustreiber. Ein 74LS251 wählt nach S1-2..4 eines
+  von IFSEL0/–IFSEL4/, S1-1 („A“) wird mit BA3 verglichen: die Karte
+  belegt **acht** Anschlüsse, x0–x7 oder x8–xF, auf jeder Hälfte 0A–4B.
+  RS0–RS2 = BA0–BA2.
+- **Schalter S1 („4 2 1 A“, x = ON):** 0A ooox, 0B oooo, 1A ooxx,
+  1B ooxo, 2A oxox, **2B oxoo (Vorgabe)**, 3A oxxx, 3B oxxo, 4A xoox,
+  4B xooo. Die Tafel auf dem Bildschirm von V1K804 nennt für 2B
+  „o x x o“ wie für 3B – ein Druckfehler im Programm; Anhang A und
+  der 74LS86 ergeben „o x o o“.
+- **Register des µPD7210** (x0–x7): lesen DIR, ISR1, ISR2, SPSR, ADSR,
+  CPTR, ADR0, ADR1; schreiben CDOR, IMR1, IMR2, SPMR, ADMR, AUXMR, ADR,
+  EOSR. Lesen von ISR1/ISR2 löscht deren Bits.
+- **Erkennung (V1K804):** Das Programm sucht die Karte selbst auf 70h,
+  78h, 38h, B0h, B8h und C8h (30h ist für die zweite Karte, den
+  „Device Simulation Adapter“, reserviert, 60h/68h für den Drucker, C0h
+  für die Platte). Je Basis: 37h nach x6 schreiben (ADR, Bit 7 = 0 wählt
+  ADR0), x6 lesen; 37h = gefunden. Kein Rücksetzen vorher, nur ein Wert.
+  Sonst „DM V BUS ERROR or wrong BASE PORT ADDRESS“.
+- **Warum nicht überall:** Schreiben auf x6 trifft andere Bausteine –
+  beim 2651/2661 (K211-Gruppe, K801) das Moderegister, beim 8741
+  (K215, K806) ein Datenbyte, bei der K803 (4B, CEh) ein Uhrregister,
+  auf 1B schaltet 7Eh die K233 um. NCR verlangt deshalb „Remove all
+  other adapters from slot 2-6“. Ohne diese Bedingung: zuerst die
+  Echo-Regel und die übrigen Bausteinproben, die K804-Probe nur auf
+  belegten Hälften, die danach keinem bekannten Baustein gehören, nie
+  auf 4A. Eine K233 auf 1B sieht wie eine freie Hälfte aus und wird
+  nicht getroffen.
+- **Interrupt:** Der INT-Ausgang des µPD7210 erreicht INT/ (c31) nur
+  über einen 74LS125, den AUTO/ freigibt (Bus der zweiten Generation
+  mit AUTOCONFIG). Am Bus der DMV (erste Generation) ist der Interrupt
+  laut FS „permanently disabled“, und **PERC/ (a2) liegt an Masse** –
+  die Platzleitung bleibt also ruhig, die Karte belegt keinen
+  8259-Eingang. [D: FS und Schaltbild; auf echter Hardware nicht
+  gemessen]
+- **DMA:** DRQ an DRQ0 (c29) und DACK0/ (c30); Kanal 1 (a29/a30) nur
+  nach Umlöten (S2 im Schaltbild).
+- **Zweite Generation, nicht bestückt:** IDSEL/ (c11) liest über einen
+  74LS244 (B7) die Kennung 15h; auf der fotografierten Platine ist B7
+  leer.
+- **MAME-Fork:** V1K804 mit UUT auf 2B und DSA auf 2A besteht die
+  Phasen 1–3 und 5–7. Phase 4 scheitert an der letzten Prüfung: sie
+  erwartet das TC-Bit von 8237-Kanal 0 bei nicht abgelaufenem Zähler,
+  also ein externes EOP/ (a11), das weder die K804 noch die Hauptplatine
+  treibt.
+
+## 8. Offene Messungen, die die Tabelle bestätigen oder kippen
 
 - DMVDIAG 0.08 Taste T: kommt ohne Diskette wirklich „nicht bereit"?
 - Anschluss 13h Bit 7: IRQ0 (Schaltplan) oder Indexloch (`hw/dmvhw.def`)?

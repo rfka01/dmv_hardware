@@ -153,6 +153,9 @@ Interruptsystems:
 - NCRs Zuordnung der Karten: K211/K801 (seriell) auf Platz 3 oder 4,
   K210/K212/K801 (Drucker) auf Platz 5, K803, K804 und K806 über
   `INT/`. NCRs eigene Betriebssysteme benutzen diese Interrupts nicht.
+  Für die K804 gilt das am Bus der DMV nicht: laut ihrer
+  Funktionsbeschreibung (FS 017-0005179) ist ihr Interrupt dort
+  abgeschaltet und PERC/ liegt an Masse (DMV-Erkennung.md, Abschnitt 7).
 - Der K230/K231 fehlt der 8259; dort gibt es keine dieser Leitungen.
 
 **Auf echter Hardware gemessen** (DMVFRAGE 1.00 und DMVDIAG 0.14–0.16,

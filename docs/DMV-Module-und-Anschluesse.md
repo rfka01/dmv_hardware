@@ -170,11 +170,12 @@ Processorboard", Schaltbild 017-0033573 Rev. A mit Stiftbelegung
   WAITP/, b11 HOLDDMA/, b12 PROCCH/ (= SWITCH 16/), b13 HOLDA16, b17
   16 BIT SET, b20 MEMRQ/, a12 INTAC/, a14 THOLD/, c14 HOLDA, c31 INT/.
 - **Interrupts:** Die Karte hat **zwei** Eingänge, TIMINT (Kanal 2 des
-  8253, b8) und den Businterrupt INT/ (c31; K803, K804, K806 oder
-  umgebaute K211/K212). Ein PAL 20L10 (D7) setzt sie auf die IPL-Leitungen,
-  ein PAL 16L8 (D6) an A1–A3 liefert im Quittungszyklus die
-  Vektornummer. Tastatur (KEYINT b7) und Diskettencontroller (FLEXINT)
-  führt die K234 nicht. MAME bildet keine Interrupts der K234 nach.
+  8253, b8) und den Businterrupt INT/ (c31; K803, K806 oder
+  umgebaute K211/K212 – die K804 nicht: ihr INT erreicht c31 nur am Bus
+  der zweiten Generation, siehe DMV-Erkennung.md, Abschnitt 7). Ein
+  PAL 20L10 (D7) setzt sie auf die IPL-Leitungen, ein PAL 16L8 (D6)
+  an A1–A3 liefert im Quittungszyklus die Vektornummer. Tastatur
+  (KEYINT b7) und Diskettencontroller (FLEXINT) führt die K234 nicht. MAME bildet keine Interrupts der K234 nach.
   **Gemessen** (K234INT unter NCRs CP/M-68K 1.2, zwei Maschinen,
   26.10.2026, `claude/DMV-Hardwaretest-CPM68K.md` im Projekt):
   - **TIMINT löst beim 68008 keinen Interrupt aus** — weder bei OUT2
