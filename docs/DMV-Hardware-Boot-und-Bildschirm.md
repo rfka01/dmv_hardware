@@ -311,6 +311,13 @@ gelöscht von `ESET/` — das ist der Anschlussbereich 00h–0Fh.
 - Das Z80-Mainboard-ROM übergibt nur, wenn das OEM-Feld des Bootsektors
   (Bytes 3–10) exakt `16BIT` mit Füllleerzeichen ist.
 - Der Bootsektor wird nach 0000:2000 geladen und dort angesprungen.
+- Das gilt auch für **QD800-Disketten (5 Sektoren zu 1024 Byte)**: der
+  1024-Byte-Bootsektor wird geladen und übergeben. In MAME mit vier
+  Z80-ROMs gemessen (27.11.2026): C.07.00 (33610), M.07.00 (33609) und
+  C.06.00 (32838) mit K235/33473 sowie M.05.00 (32664) mit K230/32167,
+  jeweils mit der QD800-Startdiskette von MS-DOS 3.3 und mit einer von
+  DR-DOS 3.41 im 96-tpi-Werk als A:. Ein neueres ROM ist dafür nicht
+  nötig.
 - Postfach im RAM (Firmware-Liste, Systemhandbuch Anhang A):
   - `0:FE01` SB8 – Status vom 8-Bit-Teil
   - `0:FE04` CB16 – Kommando an den 8088 (0 Monitor, 1 STARTS,
