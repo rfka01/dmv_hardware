@@ -108,9 +108,24 @@ anders (Abschnitt 3, „Verlagerter Ladercode"). Genau daran ist MS-DOS
   nicht mit einer Wartezeit: nach ICW1/ICW2/ICW4 ist 91h das
   Maskenregister des 8259, rückschreibbar und rücklesbar; zwei Muster
   (AAh, 55h) sind ein vollständiger Achtbittest, und ohne Karte liest der
-  Bus FFh. Keine Verzögerung beim Start, und unabhängig von der Taktrate
-  — die K235 trägt einen V20, die K230 einen 8088, beide mit 5 MHz
-  (15 MHz / 3).
+  Bus FFh. Keine Verzögerung beim Start, und unabhängig von der Taktrate.
+  Was die Probe **nicht** sagt, ist der Prozessor: der Sockel (D1) nimmt
+  einen 8088 **oder** einen anschlussgleichen V20, und beide Bestückungen
+  kommen vor. Wer den Prozessor wissen will, muss ihn messen — `PUSH imm8`
+  (6Ah 00h) und `AAD 16` (0D5h 10h), siehe `DMV-Erkennung.md`. Beide
+  laufen ab Werk mit 5 MHz (15 MHz / 3).
+
+  **Die Bestückung bleibt nicht, wie sie war.** Nach dem Foto vom
+  27.10.2026 sitzt in der umgebauten K235 der Mono-Maschine ein NEC V20
+  D70108C-8 (siehe unten), nach Angabe des Testers am 06.12.2026 ein
+  8088 — beides stimmt: er hat die Prozessoren seiner beiden DMV
+  (Mono und Farbe) zwischenzeitlich getauscht. Ältere Angaben zum
+  Prozessor gelten also nur mit Datum, und wer ihn braucht, misst ihn.
+
+  **In MAME** ist die Bestückung seit dem 06.12.2026 eine Steckplatzoption:
+  `k235`/`k235p` tragen den V20 (Vorgabe wie bisher), `k2358088` und
+  `k235p8088` den 8088; die K230 bleibt beim 8088. Die Firmware teilen
+  sich beide Bestückungen (`parent_rom_device_type`).
 - **Umgebaute K235 (Homebrew, Maschine B):** Foto vom 27.10.2026 –
   Platine ASSY 017-0033501 A / SCHM 017-0033502 A, ROM 33473, NEC V20
   D70108C-8, Intel C8087-1, D8259AC-2, D8288, Taktgeber 8284A mit einem

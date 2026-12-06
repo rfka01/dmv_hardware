@@ -159,8 +159,8 @@ Interruptsystems:
 - Der K230/K231 fehlt der 8259; dort gibt es keine dieser Leitungen.
 
 **Auf echter Hardware gemessen** (DMVFRAGE 1.00 und DMVDIAG 0.14–0.16,
-Maschine A: C.07.00 Farbe, 8088; Maschine B: M.07.00 Mono, V20; beide
-K235, 31.10./1.11.2026). Der 8259 steht wie nach dem ROM 33473
+Maschine A: C.07.00 Farbe, 8088; Maschine B: M.07.00 Mono, V20 — so
+bestückt wie damals, inzwischen getauscht; beide K235, 31.10./1.11.2026). Der 8259 steht wie nach dem ROM 33473
 pegelgesteuert, das IRR zeigt also den Stand der Eingänge.
 
 | | Ergebnis |
@@ -239,8 +239,13 @@ Basisklasse der K230/K231 erbt die leeren Stummel aus `dmvbus.h`. Auf
 einer K230 erreicht also **kein** Interrupt die CPU — auch nicht von
 Tastatur, Diskettencontroller oder Steckplätzen.
 
-Beide Karten laufen mit **5 MHz** (XTAL 15 MHz / 3); die K230 trägt einen
-8088, die K235 einen V20. Das ist für Zählschleifen wichtig: auf dem V20
+Beide Karten laufen ab Werk mit **5 MHz** (XTAL 15 MHz / 3). Welcher
+Prozessor im Sockel sitzt, sagt die Karte dagegen nicht: 8088 und V20
+sind anschlussgleich, beide Bestückungen kommen vor, und sie bleiben
+nicht einmal je Maschine gleich — der Tester hat die Prozessoren seiner
+beiden DMV zwischenzeitlich getauscht. Zur Messung siehe
+`DMV-Erkennung.md` und den Abschnitt zur K235 in
+`DMV-Module-und-Anschluesse.md`. Für Zählschleifen ist der Unterschied wichtig: auf dem V20
 laufen sie deutlich schneller, woran schon NCRs `MOTORCK` gescheitert ist
 (das beiliegende `V20_FIX.COM` hebt die Schleife an).
 
