@@ -44,6 +44,10 @@
 ;   FW512 not set  -> k235_fw25_1m.bin: K235+ with K0815 (GAL "+4") and the
 ;                     8203 removed, XACK/ bridged to GND: 1020 KB, "L"
 ;                     limits to 512 KB.
+;   K386 defined   -> core of the K386 firmware (with FW512 not set): the
+;                     same, but the reset vector jumps to the K386 extension
+;                     at F000:0010 (see K386/K386FW).  On the K386 the memory
+;                     test ends at its firmware window F0000h: 960 KB.
 ;
 ; Build: python MKROM.PY dmv_int_8088_pic_33473.bin k235_fw25_512.bin 512
 ;        python MKROM.PY dmv_int_8088_pic_33473.bin k235_fw25_1m.bin 1m
@@ -1488,5 +1492,13 @@ s_q     db      "Qglfsh's ROM",0
 S_Q_LEN equ     $-s_q-1
 
         times   0FF0h-($-$$) db 0FFh
+%ifdef K386
+; K386 core (built by K386/K386FW/Sourcen/MKROM.PY): the reset vector goes
+; to the K386 extension at F000:0010 first, which enters FF00:0003 as
+; after a reset of the K235
+        jmp     0F000h:0010h
+        times   0FFFh-($-$$) db 0FFh
+%else
         incbin  "33473.bin", 0FF0h, 0Fh
+%endif
 chk:    db      0                       ; set by the build script

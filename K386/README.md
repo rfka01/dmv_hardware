@@ -160,6 +160,8 @@ Etwa 4–5 W ohne Luftstrom im Käfig. Deshalb 25 MHz ohne Kühlkörper und stro
 
 ### Firmware
 
+Die Firmware liegt in [`K386FW/`](K386FW/) (Stand 0.1: Stufe 1 ohne Setup-Befehl).
+
 ### Stufe 0: Inbetriebnahme mit der K235+-Firmware
 
 Die Firmware 2.5/1M (oder 33473f) kommt unverändert in die obersten 4 KB der Flash. Der Reset-Vektor FFFFF0 und FF000–FFFFF im Real-Mode-Fenster treffen beide dieses Abbild. Damit bootet die DMV wie mit K235+ und K0815, der 386 im Real Mode als schneller 8088. Der Speichertest hört am Fenster auf und meldet 960 KB.
@@ -226,4 +228,4 @@ Nicht nachgebildet: Buszeiten und Wartezustände, Zurückhalten der Buszyklen be
 - Local ports 92h (A20, reset), 94h CTRL (RUN, A20), 97h STATUS, 9Ah I²C, 9Eh/9Fh revision/ID; all other I/O goes to the DMV bus.
 - MM58167 clock at the ports of the K803, 32 KB I²C FRAM for the configuration (no battery).
 - Board about 180 × 110 mm, single-sided SMD (the component side faces the mainboard, the solder side the RFI cage), four layers.
-- Firmware: bring-up with the K235+ firmware 2.5/1M in the top 4 KB of the flash; the K386 firmware keeps the K235 core and adds 386/387 setup, configuration in the FRAM and INT 15h (AH=87h/88h). The operating system installs INT 15h itself, as IO.SYS and DRBIOS rebuild the vector table.
+- Firmware in [`K386FW/`](K386FW/): the K386 firmware keeps the K235 core and adds 386/387 setup, configuration in the FRAM and INT 15h (AH=87h/88h). The operating system installs INT 15h itself, as IO.SYS and DRBIOS rebuild the vector table.
