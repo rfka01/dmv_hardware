@@ -160,7 +160,7 @@ Etwa 4–5 W ohne Luftstrom im Käfig. Deshalb 25 MHz ohne Kühlkörper und stro
 
 ### Firmware
 
-Die Firmware liegt in [`K386FW/`](K386FW/) (Stand 0.1: Stufe 1 ohne Setup-Befehl).
+Die Firmware liegt in [`K386FW/`](K386FW/) (Stand 0.2: Stufe 1 ohne Setup-Befehl, mit Speichertest bis 16 MB).
 
 ### Stufe 0: Inbetriebnahme mit der K235+-Firmware
 

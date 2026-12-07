@@ -1,4 +1,4 @@
-; K386 firmware extension 0.1 for the NCR Decision Mate V
+; K386 firmware extension 0.2 for the NCR Decision Mate V
 ;
 ; The K386 (fictional 386SX card, see ../../README.md) shows the top 64 KB
 ; of its flash to the 386 at F0000h-FFFFFh.  This file is the lower 60 KB
@@ -13,6 +13,11 @@
 ;              +C  far pointer to the configuration service (KFN)
 ; F000:0010  reset entry: 387 and CR0, configuration from the FRAM, RUN
 ;            and A20 to port 94h, then FF00:0003 as after a K235 reset.
+; F000:0013  test of 100000h-FDFFFFh, far call from the core after its own
+;            memory test (DS = ES = 0): row 18 shows "EXT test [###...] n KB",
+;            one '#' per MB; output through FF00:0FE8 (putc) and FF00:0FECh
+;            (putdec) of the core.  Short test (flag bit 2): only the first
+;            and the last dword of every 64 KB.
 ;
 ; INT 15h    AH=88h  extended memory in KB: 15232 (100000h-FDFFFFh) less
 ;                    the reserve in the configuration
@@ -39,14 +44,14 @@
 ;          +4 data, then CRC-16/CCITT-FALSE over +0 to the end of the data
 ;   data   +0 flags  bit 0 RUN, bit 1 A20 on, bit 2 short memory test,
 ;                    bit 3 monitor at start, bit 4 serial console,
-;                    bit 5 limit 512 KB   (0.1 applies RUN and A20 only)
+;                    bit 5 limit 512 KB   (0.2 applies RUN, A20 and bit 2)
 ;          +1 387: 0 detect, 1 fitted, 2 not fitted
 ;          +2 wait states  +3 reserved
 ;          +4 RAM disk in KB (word)  +6 reserve in KB (word)
 ;   The copy with the higher sequence wins; an empty FRAM gives defaults
 ;   (all zero: K235 behaviour, A20 off, 387 detected).
 ;
-; Build: python MKROM.PY 33473.bin k386_fw01.bin
+; Build: python MKROM.PY 33473.bin k386_fw02.bin
 ;
 ; License: MIT (code: Claude, prompts: rfka01)
 
@@ -55,7 +60,7 @@
         org     0
 
 VER_MAJ         equ     0
-VER_MIN         equ     1
+VER_MIN         equ     2
 BOARD_REV       equ     1
 
 EXTKB_TOTAL     equ     15232           ; 100000h-FDFFFFh
@@ -84,6 +89,11 @@ F_A20           equ     02h
 
 ; =========================================================================
 ; F000:0010 - reset, from the reset vector of the core
+        jmp     near reset
+; F000:0013 - test above 1 MB, from the memory test of the core
+        jmp     near xmtest
+        times   16h-($-$$) db 0FFh      ; both entries fixed, 3 bytes each
+
 reset:  cli
         cld
         mov     ax,1000h                ; stack in bank 1, above x0000-x1FFF,
@@ -131,6 +141,152 @@ fpu_setup:
 .done:  pop     bx
         pop     bp
         ret
+
+; =========================================================================
+; F000:0013 - memory above 1 MB
+CURSX           equ     0F800h          ; cursor of the core (column, row)
+XM_END          equ     0FE0000h        ; the flash window starts here
+
+xmtest: pushad
+        push    ds
+        push    es
+        xor     ax,ax
+        mov     ds,ax
+        push    word [CURSX]
+        mov     word [CURSX],1200h+20
+        mov     si,s_ext
+        call    xputs
+        sub     sp,REC_MAX              ; short test?
+        mov     di,sp
+        call    cfg_load
+        mov     al,[ss:di+4]
+        add     sp,REC_MAX
+        xor     bp,bp
+        test    al,04h
+        jz      .full
+        inc     bp                      ; BP = 1: short
+.full:  in      al,P_A20
+        push    ax
+        mov     al,02h                  ; A20 on for the test
+        out     P_A20,al
+        mov     ebx,100000h
+        xor     dx,dx                   ; good 64 KB blocks
+.mb:    mov     cx,16
+.blk:   cmp     ebx,XM_END
+        jae     .end
+        call    xm_block
+        jc      .end
+        add     ebx,10000h
+        inc     dx
+        loop    .blk
+        mov     al,'#'
+        call    xputc
+        jmp     .mb
+.end:   cmp     cx,16                   ; part of a MB
+        je      .num
+        mov     al,'+'
+        call    xputc
+.num:   pop     ax
+        and     al,02h
+        out     P_A20,al
+        mov     al,']'
+        call    xputc
+        mov     al,' '
+        call    xputc
+        mov     ax,dx                   ; blocks * 64 = KB
+        shl     ax,6
+        call    0FF00h:0FECh
+        mov     si,s_kb
+        call    xputs
+        pop     word [CURSX]
+        pop     es
+        pop     ds
+        popad
+        retf
+
+; test 64 KB at EBX in protected mode; BP = 1 short test.  CF=1 on error
+xm_block:
+        pushad
+        push    es
+        pushf
+        xor     esi,esi                 ; error flag
+        cli
+        o32 lgdt [cs:gdtr]
+        mov     eax,cr0
+        or      al,1
+        mov     cr0,eax
+        jmp     08h:.pm
+.pm:    mov     ax,10h
+        mov     es,ax
+        cld
+        or      bp,bp
+        jnz     .short
+        mov     edi,ebx                 ; dword = address xor 5AA55AA5h
+        mov     ecx,4000h
+.w:     mov     eax,edi
+        xor     eax,5AA55AA5h
+        a32 stosd
+        dec     ecx
+        jnz     .w
+        mov     edi,ebx
+        mov     ecx,4000h
+.r:     mov     eax,edi
+        xor     eax,5AA55AA5h
+        a32 scasd
+        jne     .bad
+        dec     ecx
+        jnz     .r
+        mov     eax,0A55AA55Ah          ; inverted pattern everywhere
+        mov     edi,ebx
+        mov     ecx,4000h
+        a32 rep stosd
+        mov     edi,ebx
+        mov     ecx,4000h
+        a32 repe scasd
+        jne     .bad
+        jmp     .zero
+.short: mov     eax,ebx
+        xor     eax,5AA55AA5h
+        mov     [es:ebx],eax
+        mov     [es:ebx+0FFFCh],eax
+        cmp     [es:ebx],eax
+        jne     .bad
+        cmp     [es:ebx+0FFFCh],eax
+        jne     .bad
+.zero:  xor     eax,eax                 ; leave it zeroed like the core
+        mov     edi,ebx
+        mov     ecx,4000h
+        a32 rep stosd
+        jmp     .out
+.bad:   inc     esi
+.out:   mov     ax,18h
+        mov     es,ax
+        mov     eax,cr0
+        and     al,0FEh
+        mov     cr0,eax
+        jmp     0F000h:.rm
+.rm:    popf
+        pop     es
+        cmp     esi,1                   ; CF=1 if ESI = 0, so flip it
+        cmc
+        popad
+        ret
+
+; the core's putc is 8086 code and may change any 16-bit register
+xputc:  pushad
+        call    0FF00h:0FE8h
+        popad
+        ret
+
+xputs:  cs lodsb
+        or      al,al
+        jz      .end
+        call    xputc
+        jmp     xputs
+.end:   ret
+
+s_ext   db      'EXT test [',0
+s_kb    db      ' KB',0
 
 ; =========================================================================
 ; INT 15h

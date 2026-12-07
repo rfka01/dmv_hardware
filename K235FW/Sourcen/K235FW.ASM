@@ -45,8 +45,11 @@
 ;                     8203 removed, XACK/ bridged to GND: 1020 KB, "L"
 ;                     limits to 512 KB.
 ;   K386 defined   -> core of the K386 firmware (with FW512 not set): the
-;                     same, but the reset vector jumps to the K386 extension
-;                     at F000:0010 (see K386/K386FW).  On the K386 the memory
+;                     reset vector jumps to the K386 extension at F000:0010,
+;                     the memory test calls the K386 test above 1 MB at
+;                     F000:0013, DELAY is stretched for the 386, and
+;                     FF00:0FE8/0FECh are far entries to putc/putdec for the
+;                     extension (see K386/K386FW).  On the K386 the memory
 ;                     test ends at its firmware window F0000h: 960 KB.
 ;
 ; Build: python MKROM.PY dmv_int_8088_pic_33473.bin k235_fw25_512.bin 512
@@ -366,7 +369,31 @@ mon_m:  cli
         jmp     mon_go
 s_ramb  db      'RAM test [',0
         times   CRTOUT-($-$$) db 0FFh
+%ifdef K386
+        incbin  "33473.bin", CRTOUT, DELAY-CRTOUT
+; K386: NCR's DELAY counts 12820 turns per CX, ~0.1 s on the 8088 but only
+; ~6 ms on a 386 at 25 MHz - too short for PICTEST, which waits one DELAY
+; for channel 2 of the PIT (16.7 ms) and then reports the 16-bit processor
+; as faulty.  Here 4 x 65536 turns per CX, ~0.1 s at 25 MHz; AL and CX are
+; left as by the original (AL used, CX = 0).
+k386_delay:
+        push    dx
+k386_dl_cx:
+        mov     al,4
+k386_dl_o:
+        xor     dx,dx
+k386_dl_i:
+        dec     dx
+        jnz     k386_dl_i
+        dec     al
+        jnz     k386_dl_o
+        loop    k386_dl_cx
+        pop     dx
+        ret
+        times   532h-($-$$) db 0FFh     ; must end exactly here
+%else
         incbin  "33473.bin", CRTOUT, 532h-CRTOUT
+%endif
 
 ; ---- 0532h: console ------------------------------------------------------
 
@@ -666,6 +693,9 @@ mt_f2:  call    showkb
         xor     ax,ax
         mov     ds,ax
         mov     es,ax
+%ifdef K386
+        call    0F000h:0013h            ; K386: test of the memory above 1 MB
+%endif
         jmp     PICTEST
 
 ; bar character AL: screen at its column, K211 in sequence
@@ -1491,6 +1521,14 @@ qsig:   mov     byte [conmask],1        ; barc and showkb set their own
 s_q     db      "Qglfsh's ROM",0
 S_Q_LEN equ     $-s_q-1
 
+%ifdef K386
+; far entries for the K386 extension (fixed addresses, see K386EXT.ASM)
+        times   0FE8h-($-$$) db 0FFh
+        call    putc                    ; FF00:0FE8  AL to screen and K211
+        retf
+        call    putdec                  ; FF00:0FECh AX decimal
+        retf
+%endif
         times   0FF0h-($-$$) db 0FFh
 %ifdef K386
 ; K386 core (built by K386/K386FW/Sourcen/MKROM.PY): the reset vector goes

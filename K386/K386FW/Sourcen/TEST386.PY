@@ -1,7 +1,7 @@
 # TEST386.PY - checks the K386 firmware extension in an x86 emulator
 #
 #   pip install unicorn
-#   python TEST386.PY k386_fw01.bin
+#   python TEST386.PY k386_fw02.bin
 #
 # Runs the extension of a built flash image (MKROM.PY) without MAME: the
 # reset path up to the jump into the K235 core, INT 15h AH=88h and AH=87h,
@@ -139,7 +139,7 @@ assert hdr[:6] == b'K386FW', hdr
 int15_off, int15_seg, kfn_off, kfn_seg = struct.unpack('<HHHH', hdr[8:16])
 
 STUB = 0x7C00
-def run_stub(code, regs):
+def run_stub(code, regs, count=5_000_000):
     uc.mem_write(STUB, code + b'\x90')
     uc.reg_write(UC_X86_REG_CS, 0)
     uc.reg_write(UC_X86_REG_SS, 0x0800)
@@ -147,7 +147,7 @@ def run_stub(code, regs):
     uc.reg_write(UC_X86_REG_EFLAGS, 0x0202)
     for r, v in regs.items():
         uc.reg_write(r, v)
-    uc.emu_start(STUB, STUB + len(code), count=5_000_000)
+    uc.emu_start(STUB, STUB + len(code), count=count)
     return uc.reg_read(UC_X86_REG_EAX) & 0xFFFF, uc.reg_read(UC_X86_REG_EFLAGS)
 
 # Unicorn does not dispatch INT through the vector table: PUSHF + CALL FAR
@@ -237,6 +237,36 @@ uc.reg_write(UC_X86_REG_CS, 0xF000)
 uc.emu_start(0xF0010, 0, count=5_000_000)
 uc.hook_del(h)
 check('reset with RUN and A20 configured writes 94h = 03h', reached == [0xFF003] and (0x94, 0x03) in writes)
+
+# 7. memory test above 1 MB (F000:0013), with putc/putdec of the core
+#    replaced by stubs that report through ports F0h/F2h
+out_txt = []
+def hook_txt(uc, port, size, value, user):
+    if port == 0xF0:
+        out_txt.append(chr(value & 0xFF))
+    elif port == 0xF2:
+        out_txt.append(str(value & 0xFFFF))
+    else:
+        hook_out(uc, port, size, value, user)
+uc.mem_write(0xFFFE8, b'\xE6\xF0\xCB\x90\xE7\xF2\xCB\x90')   # out F0h,al / out F2h,ax
+h = uc.hook_add(UC_HOOK_INSN, hook_txt, None, 1, 0, UC_X86_INS_OUT)
+XMT = b'\x9A\x13\x00\x00\xF0'
+uc.mem_write(0x7F0000, b'\x11' * 0x100)
+uc.mem_write(0xF800, b'\x05\x06')
+put(0x00, 0)
+out_txt.clear()
+ports[0x92] = 0x00
+run_stub(XMT, {UC_X86_REG_DS: 0, UC_X86_REG_ES: 0}, count=0)
+txt = ''.join(out_txt)
+check('EXT test full: ' + txt, txt == 'EXT test [' + '#' * 14 + '+] 15232 KB')
+check('memory above 1 MB left zeroed', bytes(uc.mem_read(0x7F0000, 0x100)) == bytes(0x100))
+check('cursor and A20 restored', bytes(uc.mem_read(0xF800, 2)) == b'\x05\x06' and ports[0x92] == 0x00)
+put(0x04, 0)
+out_txt.clear()
+run_stub(XMT, {UC_X86_REG_DS: 0, UC_X86_REG_ES: 0}, count=0)
+txt = ''.join(out_txt)
+check('EXT test short: ' + txt, txt == 'EXT test [' + '#' * 14 + '+] 15232 KB')
+uc.hook_del(h)
 
 print('%d failed' % fails)
 sys.exit(1 if fails else 0)

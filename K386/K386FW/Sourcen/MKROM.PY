@@ -1,7 +1,7 @@
 # MKROM.PY - firmware for the K386 (fictional 386SX card) of the
 #            NCR Decision Mate V
 #
-#   python MKROM.PY dmv_int_8088_pic_33473.bin k386_fw01.bin
+#   python MKROM.PY dmv_int_8088_pic_33473.bin k386_fw02.bin
 #
 # Output: the 128 KB flash image the K386 shows at FE0000h-FFFFFFh.
 #   00000h-0FFFFh  reserve (FFh), reachable in protected mode only
