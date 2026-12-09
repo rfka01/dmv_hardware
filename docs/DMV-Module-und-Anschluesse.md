@@ -335,6 +335,16 @@ Hauptplatine. Die Größe meldet die Firmware in der Mailbox 0:FE06
   `dmvbios.inc` schon für Transfers über eine 64-KB-Grenze tut. Auf
   echter Hardware bestätigt: mit der Umlenkung startet DOS 3.3
   durch und meldet den vollen Speicher.
+- **NCRs MS-DOS 2.11 läuft über 512 KB in genau diese Grenze —
+  gemessen in MAME am 9.12.2026** (K235+, K0815, 8203 ausgebaut). Das
+  Original-2.11 leitet keinen Transfer um. Liegt der Puffer bei EC000h,
+  schreibt der Treiber die Bank auf EEh, wo kein Latch antwortet; die
+  Bank bleibt 0, und der DMA schreibt nach **0C000h** — mitten in den
+  residenten Teil von COMMAND.COM. Die Maschine stürzt danach in den
+  Monitor der Firmware. Mit 1024 KB hängt sie schon früher (vermutlich
+  der Überlauf der Paragrafenzahl auf 10000h). Abhilfe: beim Start
+  **L** drücken (2.11 nimmt dann nur 512 KB), oder das angepasste
+  **2.11p** nehmen, das mit 960 KB durchläuft.
 - **Über 512 KB antwortet der 8203 nie — der Prozessor wartet dann für
   immer (Schaltplan der Hauptplatine, nachgesehen am 29.11.2026).** Der
   DRAM-Controller **8203** (E3) hat **PCS/ (Pin 33) direkt an BA19**.
@@ -746,6 +756,37 @@ werden, und für Plotter ist entweder K213 oder K801 zu verwenden.
 auf **2B** (38h–3Fh), nicht auf 3A, und die K215 auf **1A** (70h–77h),
 nicht auf 1B. Beides war früher falsch eingetragen und hatte sich bis in
 die Modulerkennung durchgezogen.
+
+### Gegen die PC-Belegung gelesen
+
+Wer PC-Software auf die DMV bringt (Windows 3.1 auf der K386, ein
+DOS-Extender), stößt auf Ports, die beim PC etwas ganz anderes tun. Die
+Kollisionen, die bei Windows 3.1 tatsächlich angefasst werden (gemessen
+in MAME am 9.12.2026, Zugriffe je Windows-Modul zugeordnet, Bericht in
+`dmv_os/os/win31/README.md`):
+
+| Port | beim PC | auf der DMV |
+|---|---|---|
+| 00h–0Fh | 8237 DMA Kanäle 0–3 | – (frei; die DMV-Bausteine liegen woanders) |
+| 20h/21h | 8259 Master | **8237 DMA** (Lesen von 20h ist dessen Status und löscht die TC-Bits) |
+| 40h–43h | 8253 PIT | **8741 Tastatur** (40h/41h) |
+| 60h–64h | Tastaturcontroller, Port 61h | IFSEL 0A (K210/K212/K213) |
+| 80h–8Fh | DMA-Seitenregister | **8253** der DMV (80h–83h) |
+| 90h/91h | – | **8259** der DMV (Vektorbasis 8) |
+| 92h | A20, Reset (PS/2) | K386: A20, Reset des 386 |
+| 94h, 9Eh/9Fh | – | K386: CTRL (Bit 0 RUN, Bit 1 A20), Revision, Kennung 86h |
+| A0h/A1h | 8259 Slave | **µPD7220 GDC** |
+| C0h–CFh | 8237 DMA Kanäle 4–7 | IFSEL 4A/4B: **Festplattencontroller**, K803 |
+| D0h–DFh | 8237 DMA, Steuerung | – |
+| E0h–E7h | – | Bankregister für Z80 und DMA |
+
+Bit 1 von 92h und Bit 1 von 94h sind dieselbe A20-Leitung der K386;
+wer 94h schreibt, muss Bit 0 (RUN) erhalten. Daraus folgt für jedes
+PC-Programm, das PIC, PIT, Tastaturcontroller oder DMA direkt
+programmiert: es trifft auf der DMV DMA, Tastatur, GDC oder die Platte.
+Bei Windows 3.1 sitzen alle diese Zugriffe in austauschbaren Treibern
+(VPICD, VTD, VKD, VDMAD, VDD, DISPLAY.DRV); der Kern liest nur einmal
+Port 20h.
 
 ### Der leere Steckplatz liefert seine eigene Portadresse zurück
 

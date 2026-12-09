@@ -21,6 +21,18 @@ Erst danach setzt NCR seine eigenen Vektoren, und zwar genau sechs:
 08h Timer, 12h Speichergröße, 14h RS232, 16h Tastatur, 1Ch
 Timer-Rückgabe, 29h schnelle Zeichenausgabe.
 
+**Wo das 2.11-BIOS liegt (gemessen in MAME am 9.12.2026, NCR MS-DOS
+2.11 und 2.11p):** IO.SYS wird ab **0040:0000** geladen, der IRET-Trap
+liegt bei 0040:05A6 und steht nach dem Start in 232 Vektoren, darunter
+INT 15h und INT 1Ah. INT 08h zeigt auf 0000:257B. Der Tickzähler ist
+ein **Wort bei 0000:2517h** mit **100 Hz** (10 ms aus dem 8253, siehe
+§2), kein PC-artiger Doppelwortzähler. Folge: Der Bereich 0040:0000–
+00FFh, den PC-Software als BIOS-Datenbereich liest und beschreibt
+(Tick bei 40:6Ch, Ausstattung bei 40:10h, Bildschirm bei 40:84h), ist
+unter 2.11 **Programmcode**. Alles, was diesen Bereich braucht (Windows
+3.1 auf der K386), kann nur auf einem DOS aufsetzen, das ihn frei lässt
+— das DOS 3.3 aus `dmv_os` tut das.
+
 Auf der DMV steht in der Vektortabelle beim Start Müll. Jeder nicht
 besetzte `INT` springt ins Leere, und man sieht das Zero-Sled-Muster (CPU
 frisst sich durch `00 00` = `add [bx+si],al`), das wie ein Neustart

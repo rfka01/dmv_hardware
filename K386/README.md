@@ -200,6 +200,7 @@ Offene Fragen zur Firmware:
 
 - RAM-Disk über INT 15h AH=87h (Treiber in der Art von VDISK)
 - XMS: HIMEM.SYS mit /machine:PS2, falls INT 15h AH=88h und Port 92h genügen; sonst ein kleiner eigener XMS-Treiber
+  - Stand 9.12.2026: beides geht. HIMEM 3.07 `/M:PS2` läuft (A20 über 92h, Größe über INT 15h AH=88h aus der Firmware). Ohne PC-Konventionen gibt es `DMVXMS.SYS` in `dmv_os/tools/dmvxms/`: A20 über 94h, Größe aus dem Firmwaredienst bei F000:0008, Kopieren im eigenen Protected-Mode-Code. Wichtig für jeden XMS-Treiber: alle Register außer den Rückgabewerten erhalten, sonst baut der Lader von WIN386 seine Seitentabelle falsch.
 - Flash-Programm zum Aktualisieren der Firmware. Dafür braucht es Schreibzugriff auf die Flash in Hardware und MAME (MAME kennt den SST_39VF400A, der zum 39VF401C passt).
 
 ### MAME
