@@ -1342,6 +1342,14 @@ hat (ROM 180h), und am Ende jedes Befehls löscht (061h); Bit 3 ist F1 und
 trägt das Adressbit 0 des letzten Schreibzugriffs — genau daran
 unterscheidet die Firmware Befehl und Parameter (022h).
 
+**F0 taugt nicht als „Maus bewegt“-Anzeige.** In MAME mit der
+Originalfirmware gemessen (Windows-Maustreiber, 9.12.2026): Fragt man
+rund 73-mal je Sekunde mit Befehl 00 ab und nur dann, wenn F0 steht,
+steht F0 auch bei ruhender Maus vor jeder Abfrage wieder. Die Firmware
+setzt es also nicht nur bei einer Bewegung oder einem Tastenwechsel.
+Wer nur bei Änderungen fragen will, muss das INT-Bit (Bit 6, Befehle
+01/06/07 und 03) nehmen.
+
 Befehle (hexadezimal, an Port 2):
 
 | | |
