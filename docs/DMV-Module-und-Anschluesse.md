@@ -1350,6 +1350,16 @@ setzt es also nicht nur bei einer Bewegung oder einem Tastenwechsel.
 Wer nur bei Änderungen fragen will, muss das INT-Bit (Bit 6, Befehle
 01/06/07 und 03) nehmen.
 
+**Befehl 03 nicht unmittelbar vor Befehl 00 schicken.** In MAME mit der
+Originalfirmware gemessen (Windows-Maustreiber im 386-Modus, IRQ2 mit
+Befehl 07, 11.12.2026): Quittiert der Interruptbehandler erst mit 03 und
+fragt gleich danach mit 00 die Lage ab, nimmt die Firmware 00 an (IBF
+wird frei, F0 steht), gibt aber keines der fünf Bytes aus. In der
+umgekehrten Reihenfolge – erst 00 und alle fünf Bytes lesen, dann 03 –
+kommt die Lage bei jedem Interrupt. Eine Bewegung zwischen dem Lesen und
+dem 03 zieht dann keine neue Flanke; die Lage holt der nächste Interrupt
+nach.
+
 Befehle (hexadezimal, an Port 2):
 
 | | |
